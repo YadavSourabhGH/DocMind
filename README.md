@@ -222,13 +222,17 @@ The original PDF/image bytes are not sent to Groq. The browser does not receive 
 
 | Demo input | What it demonstrates |
 | --- | --- |
-| `samples/invoice.pdf` | Selectable PDF text, local rules, arithmetic checks and possible automatic approval |
+| `samples/01_Office_Supplies_Invoice.pdf` | Northquay office invoice: PDF text, eight fields and possible automatic approval |
 | The same invoice uploaded again | Duplicate review hold |
-| `samples/invoice_scan.png` or `samples/invoice_scan.pdf` | Image-based OCR; a duplicate hold is expected if the original invoice was already uploaded |
-| `samples/application.pdf` | Missing phone value causes review |
-| `samples/contract.pdf`, `legal_notice.pdf`, `identity_proof.pdf` | Mandatory review categories |
-| `samples/other.pdf` | The fallback category and manual review |
-| `samples/viva_documents/` | Additional fictional office documents; see `START_HERE.txt` for the demonstration sequence |
+| `samples/02_Print_Supplies_Invoice.pdf` | Deliberately inconsistent total demonstrates arithmetic validation |
+| `samples/03_Website_Service_Agreement.pdf` | Contract extraction and mandatory review |
+| `samples/04_Workspace_Membership_Application.pdf` | Complete application |
+| `samples/05_Workspace_Application_Incomplete.pdf` | Missing phone value causes review |
+| `samples/06_Service_Payment_Notice.pdf` | Legal notice and mandatory review |
+| `samples/07_Staff_Verification_Letter.pdf` | Fictional identity-verification document and mandatory review |
+| `samples/08_Operations_Meeting_Minutes.pdf` | Other category and manual review |
+| `samples/09_Office_Invoice_Scan.png` or `samples/10_Office_Invoice_Scan.pdf` | OCR versions of invoice 01; uploading after the original also triggers duplicate review |
+| `samples/START_HERE.txt` | Suggested viva demonstration sequence |
 
 With `DOCMIND_AUDIT_RATE=0`, a fully eligible new document avoids the sampling hold. With `100`, every otherwise eligible document is held for audit. Already uploaded files still trigger duplicate review.
 
@@ -261,7 +265,7 @@ With the server running, open a second terminal in the project folder:
 ```bash
 curl http://127.0.0.1:8000/api/config
 curl -X POST http://127.0.0.1:8000/api/documents \
-  -F 'file=@samples/invoice.pdf' \
+  -F 'file=@samples/01_Office_Supplies_Invoice.pdf' \
   -F 'use_ai=false'
 curl 'http://127.0.0.1:8000/api/documents?status=Pending'
 curl -o docmind-approved.json http://127.0.0.1:8000/api/export/json
@@ -343,16 +347,14 @@ For a fresh demonstration without changing existing records, stop the server and
 | `.env.example` | Configuration template with an empty API key |
 | `.env` | Local settings and optional private API key |
 | `.gitignore` | Excludes local configuration, environment, SQLite files and caches from Git |
-| `samples/` | Six basic fictional category PDFs and two invoice scan variants |
-| `samples/generate.py` | Regenerates the basic sample PDFs and scan variants in place |
-| `samples/viva_documents/` | Additional fictional office documents and demonstration notes |
+| `samples/` | Ten realistic fictional office documents (including two scan variants) and demonstration notes |
 | `docs/Case_Study_140.docx` and `.pdf` | Written case study |
 | `docs/DocMind_Presentation.pptx` | Presentation |
 | `docs/architecture.md` | Architecture notes |
 | `docs/dataset_analysis.csv` and `model_evaluation.csv` | Supporting academic tables; these are not read by the application |
 | `docs/checklist.md` and `viva_notes.md` | Submission checklist and viva preparation |
 
-The cleaned project does not include an automated test suite. The application uses its Python modules, static assets and runtime configuration; presentation/report files are supporting deliverables. Regenerating samples with `python samples/generate.py` overwrites the basic sample files, so only run it when that is intended.
+The cleaned project does not include an automated test suite. The application uses its Python modules, static assets and runtime configuration; presentation/report files are supporting deliverables. The numbered office-document pack is the sample set used for the viva demonstration.
 
 ## Troubleshooting
 

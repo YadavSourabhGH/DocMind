@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DocMind | Document Processing</title>
+  <link rel="stylesheet" href="/static/style.css?v=3">
+</head>
+<body>
+  <header><strong>DocMind</strong><span>Document processing project</span></header>
+  <main>
+    <section class="intro">
+      <h1>Document processing</h1>
+      <p>Upload a document, check the extracted details, and save the result.</p>
+    </section>
+    <section class="panel" aria-labelledby="upload-heading">
+      <h2 id="upload-heading">1. Upload a document</h2>
+      <form id="upload">
+        <label for="file">Choose a PDF or image</label>
+        <input type="file" id="file" accept=".pdf,.jpg,.jpeg,.png" required aria-describedby="file-help">
+        <p id="file-help" class="muted">PDF, JPG or PNG. Maximum 10 MB and 15 PDF pages.</p>
+        <div class="upload-actions">
+          <div>
+            <label class="check"><input type="checkbox" id="ai" disabled aria-describedby="config"> Use Groq AI</label>
+            <p id="config" class="muted">Checking AI availability…</p>
+          </div>
+          <button id="process" type="submit">Process document</button>
+        </div>
+      </form>
+      <p id="message" role="status" aria-live="polite"></p>
+    </section>
+    <section class="panel" aria-labelledby="result-heading">
+      <div class="section-heading">
+        <h2 id="result-heading">2. Check the result</h2>
+        <p id="counts" class="muted">No documents yet</p>
+      </div>
+      <div class="document-picker">
+        <label for="documents">Document</label>
+        <select id="documents" disabled><option value="">Upload a document to begin</option></select>
+      </div>
+      <div id="detail"><p class="empty">Your document and extracted details will appear here.</p></div>
+    </section>
+    <section class="export-section" aria-labelledby="export-heading">
+      <div>
+        <h2 id="export-heading">3. Export saved results</h2>
+        <p class="muted">Includes automatically approved and manually verified documents.</p>
+      </div>
+      <div class="exports"><a href="/api/export/csv">Download CSV</a><a href="/api/export/json">Download JSON</a></div>
+    </section>
+    <footer>College demonstration. Use fictional documents. Groq receives extracted text only when you select the AI option.</footer>
+  </main>
+  <script src="/static/app.js?v=3"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+DOCMIND VIVA - DEMONSTRATION NOTES
+
+All organisations, people, addresses and transactions in this pack are fictional. Email addresses use example.com and phone values are deliberately non-routable. These are test inputs, not a real dataset or official records. Each document carries a small training footer.
+
+Suggested sequence
+1. Upload 01 with Groq OFF. Show the eight extracted fields and the initial routing decision. A clean invoice is eligible for automatic approval at threshold 90; the configured audit sample may still hold it.
+2. Upload the same file a second time. Show the duplicate hold. The first record stays unchanged.
+3. Upload 02. The displayed total is INR 5864.00, while subtotal INR 4800.00 plus tax INR 864.00 equals INR 5664.00. Show the arithmetic warning. Correct Total amount to INR 5664.00 only after explaining that this is an illustrative correction to the synthetic source; an actual reviewer should request a corrected invoice before accepting a financial change.
+4. Upload 04, then 05. Compare the complete application with the one whose phone is not supplied. Do not invent a replacement phone during review; demonstrate that the reviewer can leave an unavailable value blank.
+5. Upload 03, 06 or 07. Explain that these categories require human review under this prototype's policy, even when the eight fields are present.
+6. Upload 08. Meeting minutes use the Other schema and require review. The local classification score is intentionally conservative for Other.
+7. Upload 09 or 10 for OCR. These two files show the same invoice as 01, so a duplicate warning is expected if 01 was already uploaded. To isolate OCR from duplicate handling, upload the scan first in a fresh demo database. Do not delete an existing database merely to run this pack.
+8. With your key configured, repeat one upload with Groq ON and point out the method label. A live Groq response has not been tested for this pack; copied field values, routing, quota errors and fallback behaviour can vary. An AI-labelled upload may still be held for duplicate review.
+9. Compare the original page with the extracted fields, confirm review on a pending record, and release it. Export CSV or JSON to demonstrate that pending records are excluded.
+
+How to describe the pack
+"These are synthetic office documents I prepared to demonstrate extraction, validation, review and export. They are not real client records, and I am not claiming dataset accuracy from these examples."

@@ -1,5 +1,11 @@
 # Document automation architecture (v2)
 
+![DocMind system architecture](images/architecture.png)
+
+![DocMind processing flow](images/processing-flow.png)
+
+## Editable flow diagram
+
 ```mermaid
 flowchart TD
  A[Upload PDF or image] --> B{Selectable text?}

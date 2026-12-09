@@ -4,6 +4,19 @@ Document classification, field extraction and human review — Case Study 140, C
 
 DocMind is a local college project that reads a PDF or scanned image, identifies its document type, extracts eight fields and decides whether it can be saved automatically or needs human review. Approved records can be exported as CSV or JSON.
 
+## Hosted demonstration
+
+**Live site:** [docmind-sourabh.onrender.com](https://docmind-sourabh.onrender.com/)
+
+The Render Free web service runs the complete FastAPI interface and local Tesseract OCR using the root `Dockerfile`. It tracks the `main` branch and uses `/api/config` as its health check. The image copies only app code, dependencies and static assets; local `.env`, virtualenv and database files are excluded by the explicit COPY instructions.
+
+- **Temporary storage:** SQLite is written to `/data/docmind.sqlite3` inside the container. The free plan has no persistent disk; records and uploads can disappear on restart, redeploy or idle shutdown. Export results you want to keep.
+- **Cold starts:** the free instance sleeps when idle, so the first visit may take about a minute to load.
+- **Groq:** local extraction and OCR work immediately. Add `GROQ_API_KEY` in the Render service’s Environment settings and redeploy to enable the AI checkbox. Keep the key out of GitHub.
+- **Shared demo:** this version has no login or separate user storage. All visitors use the same document list. Upload fictional samples only.
+
+Render service: `docmind-sourabh` (Docker, Free, Singapore). Public PDF and PNG uploads were checked after deployment; the PDF was auto-approved and its scanned copy was held for duplicate review.
+
 ## Contents
 
 - [Architecture and workflow](#architecture-and-workflow)

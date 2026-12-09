@@ -1,0 +1,4 @@
+Approach,Classification accuracy (%),Extraction accuracy (%),Source
+Rule-based,72,69,Case study statement
+Traditional ML,85,82,Case study statement
+Transformer,94,91,Case study statement

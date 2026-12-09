@@ -6,6 +6,7 @@ DocMind is a local college project that reads a PDF or scanned image, identifies
 
 ## Contents
 
+- [Architecture and workflow](#architecture-and-workflow)
 - [Technology stack](#technology-stack)
 - [How processing works](#how-processing-works)
 - [Document categories and fields](#document-categories-and-fields)
@@ -21,6 +22,16 @@ DocMind is a local college project that reads a PDF or scanned image, identifies
 - [Scope and limitations](#scope-and-limitations)
 - [Viva explanation](#viva-explanation)
 
+## Architecture and workflow
+
+![DocMind system architecture](docs/images/architecture.png)
+
+The browser talks to FastAPI. The backend reads documents, extracts fields, applies evidence checks and stores records in SQLite. Groq is optional and receives extracted text only.
+
+![Document processing and review flow](docs/images/processing-flow.png)
+
+Eligible documents are auto-approved; all other records wait for human review. Only auto-approved and human-verified records are exported. Diagram images are stored in `docs/images/`.
+
 ## Technology stack
 
 The version ranges below come from `requirements.txt`; they are installation constraints, not the exact versions installed on every computer. Use `python -m pip show PACKAGE_NAME` to check an installed version.
@@ -34,7 +45,7 @@ The version ranges below come from `requirements.txt`; they are installation con
 | Request models | Pydantic, installed through FastAPI | Validates the structure of manual-review JSON requests |
 | Frontend | HTML5, CSS and vanilla JavaScript | Upload form, document selector, source preview, review form and exports |
 | Browser API | Fetch, FormData, Blob and object URLs | Calls backend endpoints, submits uploads and displays preview images |
-| PDF library | PyMuPDF `>=1.24,<2`, imported as `fitz` | Extracts selectable PDF text, renders pages and generates basic samples |
+| PDF library | PyMuPDF `>=1.24,<2`, imported as `fitz` | Extracts selectable PDF text and renders pages |
 | Image library | Pillow `>=10,<13` | Opens images, corrects EXIF orientation, converts to grayscale and prepares previews |
 | OCR wrapper | pytesseract `>=0.3.13,<1` | Calls the separately installed Tesseract executable |
 | OCR engine | Tesseract with English language data | Reads text from scanned PDFs, PNG and JPEG images |
@@ -236,6 +247,16 @@ The original PDF/image bytes are not sent to Groq. The browser does not receive 
 
 With `DOCMIND_AUDIT_RATE=0`, a fully eligible new document avoids the sampling hold. With `100`, every otherwise eligible document is held for audit. Already uploaded files still trigger duplicate review.
 
+### Sample images
+
+These PNGs are rendered from the supplied fictional office PDFs and can also be uploaded directly to DocMind to demonstrate OCR. Each image is the first page of its PDF; use the PDF to process every page of a multi-page document.
+
+| Office invoice | Service agreement | Membership application |
+| --- | --- | --- |
+| ![Northquay office invoice](samples/01_Office_Supplies_Invoice.png) | ![Website service agreement](samples/03_Website_Service_Agreement.png) | ![Workspace membership application](samples/04_Workspace_Membership_Application.png) |
+
+Upload a PNG before its matching PDF when demonstrating OCR on a fresh database; matching invoice details can trigger a duplicate review hold.
+
 ## Backend API reference
 
 The frontend and backend share one origin, normally `http://127.0.0.1:8000`.
@@ -347,7 +368,8 @@ For a fresh demonstration without changing existing records, stop the server and
 | `.env.example` | Configuration template with an empty API key |
 | `.env` | Local settings and optional private API key |
 | `.gitignore` | Excludes local configuration, environment, SQLite files and caches from Git |
-| `samples/` | Ten realistic fictional office documents (including two scan variants) and demonstration notes |
+| `samples/` | Ten numbered office documents, three additional PNG examples and demonstration notes |
+| `docs/images/` | Architecture and processing-flow diagrams embedded in this README |
 | `docs/Case_Study_140.docx` and `.pdf` | Written case study |
 | `docs/DocMind_Presentation.pptx` | Presentation |
 | `docs/architecture.md` | Architecture notes |

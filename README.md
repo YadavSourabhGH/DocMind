@@ -453,3 +453,7 @@ These references explain the underlying tools; the project behavior described ab
 - [PyMuPDF documentation](https://pymupdf.readthedocs.io/)
 - [Groq API reference](https://console.groq.com/docs/api-reference)
 - [Groq model list](https://console.groq.com/docs/models)
+
+## Agent skill editions
+
+Standalone packages for file-capable AI agents are in [docs/marketplace](docs/marketplace/README.md). [DocMind Core](skills/docmind-core/SKILL.md) is the free local single-document edition. [DocMind Pro](skills/docmind-pro/SKILL.md) adds a persistent batch/review/export workflow and optional buyer-configured Groq. These packages do not include credentials or access to the shared hosted demo.

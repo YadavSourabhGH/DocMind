@@ -2,7 +2,7 @@
 
 Document classification, field extraction and human review — Case Study 140, CO2.
 
-DocMind is a local college project that reads a PDF or scanned image, identifies its document type, extracts eight fields and decides whether it can be saved automatically or needs human review. Approved records can be exported as CSV or JSON.
+DocMind is a local college project that reads a PDF or scanned image, identifies its document type, extracts eight fields and decides whether it can be saved automatically or needs human review. Approved records can be exported as CSV, Excel (.xlsx) or JSON.
 
 ## Hosted demonstration
 
@@ -43,7 +43,7 @@ The browser talks to FastAPI. The backend reads documents, extracts fields, appl
 
 ![Document processing and review flow](docs/images/processing-flow.png)
 
-Eligible documents are auto-approved; all other records wait for human review. Only auto-approved and human-verified records are exported. Diagram images are stored in `docs/images/`.
+Eligible documents are auto-approved; all other records wait for human review. Exports include auto-approved and human-verified records by default; choose **All scans, including needs review** to include pending scans with their status. Diagram images are stored in `docs/images/`.
 
 ## Technology stack
 
@@ -59,6 +59,7 @@ The version ranges below come from `requirements.txt`; they are installation con
 | Frontend | HTML5, CSS and vanilla JavaScript | Upload form, document selector, source preview, review form and exports |
 | Browser API | Fetch, FormData, Blob and object URLs | Calls backend endpoints, submits uploads and displays preview images |
 | PDF library | PyMuPDF `>=1.24,<2`, imported as `fitz` | Extracts selectable PDF text and renders pages |
+| Excel export | openpyxl `>=3.1,<4` | Writes `.xlsx` workbooks with headers, filters and text-safe extracted values |
 | Image library | Pillow `>=10,<13` | Opens images, corrects EXIF orientation, converts to grayscale and prepares previews |
 | OCR wrapper | pytesseract `>=0.3.13,<1` | Calls the separately installed Tesseract executable |
 | OCR engine | Tesseract with English language data | Reads text from scanned PDFs, PNG and JPEG images |
@@ -72,14 +73,14 @@ The frontend is served by FastAPI from `static/`. No frontend build step or Node
 
 ## How processing works
 
-1. **Upload:** the browser sends one file and the AI checkbox value to `POST /api/documents`.
+1. **Upload:** the browser queues selected files and sends each file with the AI checkbox value to `POST /api/documents`.
 2. **Read:** PyMuPDF reads each PDF page. A page with fewer than 40 characters of selectable text is rendered at 180 DPI and passed to OCR. Image uploads go directly through OCR.
 3. **Prepare text:** Pillow handles image orientation and grayscale conversion. Tesseract returns words and recognition scores; the engine groups words into lines.
 4. **Classify and extract:** local mode counts category keywords and matches lines such as `Supplier: Northstar Demo Supplies`. Optional AI mode sends the extracted text and the six field schemas to Groq.
 5. **Normalize:** Groq results are reduced to the eight allowed fields for the selected category. Missing or unsuitable values become empty strings; accepted values are limited to 1,000 characters per field.
 6. **Validate and route:** the app checks source evidence, required fields, dates, invoice arithmetic, duplicates and review policy. It chooses `Auto-approved` or `Pending`.
 7. **Save and review:** SQLite stores the original file, extracted text, fields, initial scores and routing event. A reviewer can compare the preview with pending fields and save corrections as `Verified`.
-8. **Export:** CSV and JSON include only `Auto-approved` and `Verified` records.
+8. **Export:** CSV, Excel and JSON include `Auto-approved` and `Verified` records by default. An explicit all-scans scope also includes pending records.
 
 The `source` value describes reading, such as `PDF text` or `OCR`. The `method` value describes extraction, such as `Local rules` or `Groq / MODEL_NAME`.
 
@@ -236,13 +237,14 @@ The original PDF/image bytes are not sent to Groq. The browser does not receive 
 
 ## Use the application
 
-1. Open the local website and choose a PDF, PNG, JPG or JPEG file.
+1. Open the website and choose one or more PDF, PNG, JPG or JPEG files. Each file has its own 10 MB / 15-page limit.
 2. Leave AI off for the local demonstration, or enable it after configuring Groq.
-3. Click **Process document**.
+3. Click **Process documents**. Files are processed sequentially, with progress and a result for each file. One failure does not stop the remaining files; successful scans remain saved. The chosen AI setting applies to the entire batch. Retry only failed files to avoid duplicate scans.
 4. Compare the original page preview with the extracted fields. For multi-page PDFs, use the preview's page buttons.
 5. For **Needs review** records, correct the category or values, optionally add a note, tick the confirmation box and click **Verify and save**. Leave unavailable details blank.
 6. Use the document selector to revisit uploads. Open **Processing details** for the method, source, initial scores and review history.
-7. Download CSV or JSON. Pending records are excluded.
+7. Use **Delete this scan** for the currently displayed result. Open **Manage previous scans** to select older results and **Delete selected**; **Select all scans** selects the full list. Confirm the deletion to remove originals, fields and review history. Deletion has no undo and affects the shared demo list. Delete up to 500 scans per action.
+8. Download CSV, Excel (.xlsx) or JSON. Choose **Saved scans only** (default) or explicitly include **All scans, including needs review**. Status is included so pending results remain identifiable.
 
 | Demo input | What it demonstrates |
 | --- | --- |
@@ -284,11 +286,16 @@ The frontend and backend share one origin, normally `http://127.0.0.1:8000`.
 | GET | `/api/documents/{doc_id}/source` | Returns a PNG preview; optional `page` query parameter, starting at `1`; `X-Page-Count` reports page count |
 | GET | `/api/documents/{doc_id}/audit` | Returns routing and human-review events in event order |
 | PUT | `/api/documents/{doc_id}/verify` | JSON body: `category`, `fields` and optional `note`; changes a pending record to `Verified` |
+| DELETE | `/api/documents/{doc_id}` | Deletes the original, extracted fields and audit events for one scan; missing ID returns 404 |
+| POST | `/api/documents/delete` | JSON `{ "ids": [1, 2] }`; deletes 1–500 positive IDs in one transaction. Repeated IDs are deduplicated; any missing ID returns 404 without deleting other scans |
+| GET | `/api/export/xlsx` | Downloads an Excel workbook, with the same scope and columns as CSV |
 | GET | `/api/export/json` | Downloads approved/verified records as JSON |
 | GET | `/api/export/csv` | Downloads approved/verified records as CSV |
 | GET | `/docs` | Interactive Swagger API documentation |
 | GET | `/redoc` | ReDoc API documentation |
 | GET | `/openapi.json` | Generated OpenAPI schema |
+
+All export routes accept `scope=approved` (default) or `scope=all`. CSV and Excel flatten the category fields into columns; JSON preserves nested fields and confidence. Bulk upload uses the existing single-file endpoint sequentially, so each result and failure is reported independently.
 
 The list endpoint supports status values `Pending`, `Auto-approved` and `Verified`. Category/status filters are exact matches; `q` is a case-insensitive search across filename, category and serialized fields. Filtering is implemented in Python after loading records.
 
@@ -363,7 +370,7 @@ The default file is `docmind.sqlite3` in the project root. Tables are created wh
 | `documents` | ID, filename, category, eight fields as JSON text, raw extracted text, reading source, extraction method, warning, status, creation/verification timestamps, initial confidence JSON, original file BLOB and SHA-256 digest |
 | `audit` | Event ID, document ID, event name, UTC timestamp and JSON details; manual reviews include before/after values and the review note |
 
-The database preserves uploads between server restarts. JSON exports omit original bytes, raw text, warning and digest; they include document metadata, fields and confidence. CSV exports contain selected metadata plus the combined category field columns. CSV values beginning with spreadsheet formula characters receive an apostrophe prefix.
+The database preserves uploads between server restarts. JSON exports omit original bytes, raw text, warning and digest; they include document metadata, fields and confidence. CSV and Excel exports contain selected metadata plus the combined category field columns. CSV and Excel values beginning with spreadsheet formula characters receive an apostrophe prefix. Excel cells are explicitly text to preserve leading zeros and prevent formula execution. CSV includes a UTF-8 BOM for Excel compatibility. Excel removes control characters that XML cannot represent.
 
 For a fresh demonstration without changing existing records, stop the server and add an unused path such as `DOCMIND_DB=docmind_fresh_demo.sqlite3` to `.env`, then restart. Remove that override and restart to return to the original database. Keep any database backups private because they contain uploaded documents.
 
@@ -406,7 +413,7 @@ The cleaned project does not include an automated test suite. The application us
 | OCR is slow or inaccurate | Use a clear, upright English scan; inspect extracted text and manually review uncertain fields |
 | Fields are blank in local mode | Use explicit schema labels such as `Invoice number: DEMO-001`, or try optional AI extraction |
 | A good invoice still needs review | Inspect duplicate, missing-field, OCR, arithmetic, threshold and audit reasons under Processing details |
-| Export has no records | Pending documents are excluded; verify a pending record or upload an eligible document |
+| Export has no records | The default scope excludes pending documents; verify a record or choose All scans to include pending results |
 | Database path fails | Use a writable file path whose parent directory already exists |
 
 ## Scope and limitations
@@ -414,13 +421,13 @@ The cleaned project does not include an automated test suite. The application us
 - Supported inputs: PDF, PNG, JPG and JPEG; maximum 10 MB per file, 15 PDF pages, 40,000 extracted characters and 25 megapixels per image passed to OCR. OCR uses English, with a 35-second timeout per OCR invocation.
 - A PDF page with enough selectable text skips OCR, so embedded image-only content on that page can be missed.
 - Local keyword matching and label-based extraction are intentionally simple. Monetary and date checks cover the implemented schemas; they do not validate every possible real-world document format. No GST checksum validation is implemented.
-- This implementation uses local rules or optional pretrained LLM inference. It does not train a classifier, implement embedding retrieval/RAG, run an autonomous agent or connect to an external document management system. CSV/JSON export demonstrates the handoff.
+- This implementation uses local rules or optional pretrained LLM inference. It does not train a classifier, implement embedding retrieval/RAG, run an autonomous agent or connect to an external document management system. CSV/Excel/JSON export demonstrates the handoff.
 - No real case-study dataset or representative accuracy evaluation is supplied. Scores and sample demonstrations do not establish benchmark accuracy, large-scale throughput or production readiness.
 - This is a local demonstration without authentication, roles, encrypted storage or tamper-proof audit logs. Use fictional documents and keep the server bound to `127.0.0.1`. Groq receives extracted text only when AI is selected. Do not share `.env` or a database containing private uploads.
 
 ## Viva explanation
 
-> DocMind has a plain JavaScript frontend and a Python FastAPI backend. PyMuPDF reads text PDFs, and Tesseract handles scans through pytesseract. The text is classified and eight fields are extracted using local rules or an optional Groq model. Evidence checks and validation decide whether to save automatically or ask for human review. SQLite stores the document and review history, and approved results can be exported as CSV or JSON.
+> DocMind has a plain JavaScript frontend and a Python FastAPI backend. PyMuPDF reads text PDFs, and Tesseract handles scans through pytesseract. The text is classified and eight fields are extracted using local rules or an optional Groq model. Evidence checks and validation decide whether to save automatically or ask for human review. SQLite stores the document and review history, and approved results can be exported as CSV, Excel (.xlsx) or JSON.
 
 | Likely question | Short answer |
 | --- | --- |

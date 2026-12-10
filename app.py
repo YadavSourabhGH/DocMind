@@ -6,7 +6,11 @@ from contextlib import closing
 from fastapi import FastAPI,UploadFile,File,Form,HTTPException
 from fastapi.responses import FileResponse,Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel,Field,PositiveInt
+from openpyxl import Workbook
+from openpyxl.styles import Font
+from openpyxl.utils import get_column_letter
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from PIL import Image,ImageOps
 import fitz
 from engine import SCHEMAS,read_document,analyze,normalize
@@ -96,16 +100,54 @@ def verify(doc_id:int,review:Review):
         conn.execute('UPDATE documents SET category=?,fields=?,status=?,verified=? WHERE id=?',(review.category,json.dumps(fields),'Verified',now(),doc_id))
         event(conn,doc_id,'Human verified',{'before':{'category':before['category'],'fields':before['fields']},'after':{'category':review.category,'fields':fields},'note':review.note[:1000]})
         return row_dict(get(conn,doc_id))
+class DeleteSelection(BaseModel):
+    ids:list[PositiveInt]=Field(min_length=1,max_length=500)
+
+def delete_records(ids):
+    ids=list(dict.fromkeys(ids));marks=','.join('?' for _ in ids)
+    with closing(db()) as conn,conn:
+        conn.execute('BEGIN IMMEDIATE')
+        found={r['id'] for r in conn.execute(f'SELECT id FROM documents WHERE id IN ({marks})',ids)}
+        if found!=set(ids): raise HTTPException(404,'One or more scans no longer exist. Refresh the list and try again.')
+        conn.execute(f'DELETE FROM audit WHERE doc_id IN ({marks})',ids)
+        conn.execute(f'DELETE FROM documents WHERE id IN ({marks})',ids)
+    return {'deleted':ids,'count':len(ids)}
+
+@app.delete('/api/documents/{doc_id}')
+def delete_document(doc_id:PositiveInt):
+    return delete_records([doc_id])
+
+@app.post('/api/documents/delete')
+def delete_selection(selection:DeleteSelection):
+    return delete_records(selection.ids)
+
 @app.get('/api/export/{fmt}')
-def export(fmt:str):
-    if fmt not in ('csv','json'): raise HTTPException(400,'Use csv or json.')
-    with closing(db()) as conn: records=[row_dict(r) for r in conn.execute("SELECT * FROM documents WHERE status IN ('Verified','Auto-approved') ORDER BY id")]
+def export(fmt:str,scope:str='approved'):
+    if fmt not in ('csv','xlsx','json'): raise HTTPException(400,'Use csv, xlsx or json.')
+    if scope not in ('approved','all'): raise HTTPException(400,'Use approved or all for scope.')
+    where="WHERE status IN ('Verified','Auto-approved')" if scope=='approved' else ''
+    # Export metadata and extracted fields without loading every original upload into memory.
+    columns='id,filename,category,fields,source,method,status,created,verified,confidence'
+    with closing(db()) as conn: records=[row_dict(r) for r in conn.execute(f'SELECT {columns} FROM documents {where} ORDER BY id')]
     records=[{k:v for k,v in r.items() if k not in ('raw_text','warning','digest')} for r in records]
     if fmt=='json': content=json.dumps(records,indent=2);mime='application/json'
     else:
-        out=io.StringIO();labels=['id','filename','category','status','created','verified']+list(dict.fromkeys(k for keys in SCHEMAS.values() for k in keys));writer=csv.DictWriter(out,fieldnames=labels);writer.writeheader()
+        labels=['id','filename','category','status','created','verified']+list(dict.fromkeys(k for keys in SCHEMAS.values() for k in keys))
         def safe(v):
             s=str(v or '');return "'"+s if s.lstrip().startswith(('=','+','-','@')) else s
-        for r in records: writer.writerow({k:safe(r['fields'].get(k,r.get(k,''))) for k in labels})
-        content=out.getvalue();mime='text/csv'
-    return Response(content,media_type=mime,headers={'Content-Disposition':f'attachment; filename="docmind-approved.{fmt}"'})
+        rows=[[safe(r['fields'].get(k,r.get(k,''))) for k in labels] for r in records]
+        if fmt=='csv':
+            out=io.StringIO();writer=csv.writer(out);writer.writerow(labels);writer.writerows(rows)
+            content='\ufeff'+out.getvalue();mime='text/csv'
+        else:
+            workbook=Workbook();sheet=workbook.active;sheet.title='Scans';sheet.append(labels)
+            for row in rows:
+                # Explicit text cells preserve identifiers and prevent formula execution.
+                sheet.append([ILLEGAL_CHARACTERS_RE.sub('',value) for value in row])
+                for cell in sheet[sheet.max_row]: cell.data_type='s'
+            for cell in sheet[1]: cell.font=Font(bold=True)
+            sheet.freeze_panes='A2';sheet.auto_filter.ref=sheet.dimensions
+            for index,label in enumerate(labels,1): sheet.column_dimensions[get_column_letter(index)].width=min(42,max(18,len(label)+2))
+            out=io.BytesIO();workbook.save(out);content=out.getvalue()
+            mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    return Response(content,media_type=mime,headers={'Content-Disposition':f'attachment; filename="docmind-{scope}.{fmt}"','Cache-Control':'no-store'})

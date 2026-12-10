@@ -77,3 +77,16 @@ footer { padding-top: 16px; border-top: 1px solid #dce0e5; font-size: 12px; colo
   .section-heading h2 { margin-bottom: 4px; }
   .sourceview img { max-height: 420px; }
 }
+.upload-results { padding-left: 22px; max-height: 200px; overflow: auto; font-size: 13px; overflow-wrap: anywhere; }
+button.danger { color: #a02b28; border-color: #c89492; background: #fff; font-size: 13px; }
+button.danger:hover { background: #fff0ef; }
+button.secondary { color: #315b96; background: white; padding: 5px 10px; font-size: 13px; }
+.manage-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0 8px; }
+.scan-list { max-height: 280px; overflow: auto; margin: 10px 0 20px; }
+.scan-row { display: flex; gap: 12px; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px solid #e3e6ea; }
+.scan-row label { min-width: 0; overflow-wrap: anywhere; }
+.scan-row button { flex-shrink: 0; }
+#detail > .danger { margin-bottom: 14px; }
+#export-scope { margin-top: 8px; }
+.exports { flex-wrap: wrap; }
+@media (max-width: 700px) { .manage-actions { align-items: flex-start; flex-direction: column; } }

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DocMind | Document Processing</title>
-  <link rel="stylesheet" href="/static/style.css?v=3">
+  <link rel="stylesheet" href="/static/style.css?v=4">
 </head>
 <body>
   <header><strong>DocMind</strong><span>Document processing project</span></header>
@@ -14,20 +14,21 @@
       <p>Upload a document, check the extracted details, and save the result.</p>
     </section>
     <section class="panel" aria-labelledby="upload-heading">
-      <h2 id="upload-heading">1. Upload a document</h2>
+      <h2 id="upload-heading">1. Upload documents</h2>
       <form id="upload">
-        <label for="file">Choose a PDF or image</label>
-        <input type="file" id="file" accept=".pdf,.jpg,.jpeg,.png" required aria-describedby="file-help">
-        <p id="file-help" class="muted">PDF, JPG or PNG. Maximum 10 MB and 15 PDF pages.</p>
+        <label for="file">Choose PDFs or images</label>
+        <input type="file" id="file" accept=".pdf,.jpg,.jpeg,.png" multiple required aria-describedby="file-help">
+        <p id="file-help" class="muted">Select multiple files for a bulk upload. Each file: maximum 10 MB and 15 PDF pages.</p>
         <div class="upload-actions">
           <div>
             <label class="check"><input type="checkbox" id="ai" disabled aria-describedby="config"> Use Groq AI</label>
             <p id="config" class="muted">Checking AI availability…</p>
           </div>
-          <button id="process" type="submit">Process document</button>
+          <button id="process" type="submit">Process documents</button>
         </div>
       </form>
       <p id="message" role="status" aria-live="polite"></p>
+      <ul id="upload-results" class="upload-results" aria-label="Upload results"></ul>
     </section>
     <section class="panel" aria-labelledby="result-heading">
       <div class="section-heading">
@@ -38,17 +39,28 @@
         <label for="documents">Document</label>
         <select id="documents" disabled><option value="">Upload a document to begin</option></select>
       </div>
+      <details id="manage-scans">
+        <summary>Manage previous scans</summary>
+        <div class="manage-actions">
+          <label class="check"><input id="select-all" type="checkbox"> Select all scans</label>
+          <button id="delete-selected" class="danger" type="button" disabled>Delete selected (0)</button>
+        </div>
+        <p class="muted">Deletion removes the scan, extracted details and review history. There is no undo.</p>
+        <div id="scan-list" class="scan-list"></div>
+      </details>
       <div id="detail"><p class="empty">Your document and extracted details will appear here.</p></div>
     </section>
     <section class="export-section" aria-labelledby="export-heading">
       <div>
-        <h2 id="export-heading">3. Export saved results</h2>
-        <p class="muted">Includes automatically approved and manually verified documents.</p>
+        <h2 id="export-heading">3. Export scanned data</h2>
+        <label for="export-scope">Include</label>
+        <select id="export-scope"><option value="approved">Saved scans only</option><option value="all">All scans, including needs review</option></select>
+        <p class="muted">Saved scans are automatically approved or manually verified. All exports include status.</p>
       </div>
-      <div class="exports"><a href="/api/export/csv">Download CSV</a><a href="/api/export/json">Download JSON</a></div>
+      <div class="exports"><a id="export-csv" href="/api/export/csv">CSV</a><a id="export-xlsx" href="/api/export/xlsx">Excel (.xlsx)</a><a id="export-json" href="/api/export/json">JSON</a></div>
     </section>
     <footer>College demonstration. Use fictional documents. Groq receives extracted text only when you select the AI option.</footer>
   </main>
-  <script src="/static/app.js?v=3"></script>
+  <script src="/static/app.js?v=4"></script>
 </body>
 </html>

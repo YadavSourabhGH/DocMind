@@ -2,6 +2,8 @@
 
 const $ = id => document.getElementById(id);
 let records = [], schemas = {}, selected = null, disposePreview = () => {};
+let busy = false;
+const checkedScans = new Set();
 const statusLabel = status => ({Pending: 'Needs review', 'Auto-approved': 'Auto-approved', Verified: 'Verified'})[status] || status;
 
 function el(tag, text, className) {
@@ -39,8 +41,75 @@ async function refresh() {
     option.value = record.id;
     picker.append(option);
   }
+  for (const id of checkedScans) if (!records.some(record => record.id === id)) checkedScans.delete(id);
+  renderScanList();
   if (records.length) show(records.find(record => record.id === selected) || records[0]);
+  else {
+    selected = null; disposePreview();
+    $('detail').replaceChildren(el('p', 'Your document and extracted details will appear here.', 'empty'));
+  }
 }
+
+function updateSelection() {
+  $('delete-selected').textContent = `Delete selected (${checkedScans.size})`;
+  $('delete-selected').disabled = busy || !checkedScans.size;
+  $('select-all').disabled = busy || !records.length;
+  $('select-all').checked = !!records.length && checkedScans.size === records.length;
+  $('select-all').indeterminate = checkedScans.size > 0 && checkedScans.size < records.length;
+}
+
+function renderScanList() {
+  const list = $('scan-list'); list.replaceChildren();
+  if (!records.length) list.append(el('p', 'No scans to manage.', 'muted'));
+  for (const record of records) {
+    const row = el('div', undefined, 'scan-row'), label = el('label', undefined, 'check');
+    const checkbox = el('input'); checkbox.type = 'checkbox'; checkbox.checked = checkedScans.has(record.id); checkbox.disabled = busy;
+    checkbox.onchange = () => { if (checkbox.checked) checkedScans.add(record.id); else checkedScans.delete(record.id); updateSelection(); };
+    label.append(checkbox, el('span', `${record.filename} (#${record.id}) · ${statusLabel(record.status)}`));
+    const open = el('button', 'Open', 'secondary'); open.type = 'button'; open.disabled = busy;
+    open.onclick = () => show(record);
+    row.append(label, open); list.append(row);
+  }
+  updateSelection();
+}
+
+function setBusy(value) {
+  busy = value;
+  $('process').disabled = value; $('file').disabled = value;
+  $('documents').disabled = value || !records.length;
+  document.querySelectorAll('#detail button, #detail input, #detail select, #detail textarea').forEach(node => {
+    if (value) { node.dataset.wasDisabled = String(node.disabled); node.disabled = true; }
+    else if (node.dataset.wasDisabled !== undefined) { node.disabled = node.dataset.wasDisabled === 'true'; delete node.dataset.wasDisabled; }
+  });
+  if (!value) document.querySelectorAll('#detail .danger').forEach(node => { node.disabled = false; });
+  renderScanList();
+}
+
+async function deleteScans(ids) {
+  if (busy || !ids.length) return;
+  if (ids.length > 500) { message('Select at most 500 scans per deletion.', true); return; }
+  const name = ids.length === 1 ? records.find(record => record.id === ids[0])?.filename : `${ids.length} scans`;
+  if (!window.confirm(`Delete ${name}? The original, extracted data and review history will be removed. There is no undo.`)) return;
+  setBusy(true);
+  try {
+    const result = await request(ids.length === 1 ? `/api/documents/${ids[0]}` : '/api/documents/delete', {
+      method: ids.length === 1 ? 'DELETE' : 'POST',
+      ...(ids.length > 1 ? {headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ids})} : {})
+    });
+    await refresh(); message(`Deleted ${result.count} scan${result.count === 1 ? '' : 's'}.`);
+  } catch (error) { message(error.message, true); }
+  finally { setBusy(false); }
+}
+
+$('select-all').onchange = () => {
+  checkedScans.clear();
+  if ($('select-all').checked) for (const record of records) checkedScans.add(record.id);
+  renderScanList();
+};
+$('delete-selected').onclick = () => deleteScans([...checkedScans]);
+$('export-scope').onchange = () => {
+  for (const format of ['csv', 'xlsx', 'json']) $('export-' + format).href = `/api/export/${format}?scope=${$('export-scope').value}`;
+};
 
 function addPreview(container, record) {
   const image = el('img');
@@ -120,6 +189,8 @@ function show(record) {
   title.append(el('h3', record.filename), el('p', `${record.category} · ${record.method}`, 'muted'));
   heading.append(title, el('span', statusLabel(record.status), 'status' + (pending ? ' pending' : '')));
   detail.append(heading);
+  const remove = el('button', 'Delete this scan', 'danger'); remove.type = 'button'; remove.disabled = busy;
+  remove.onclick = () => deleteScans([record.id]); detail.append(remove);
   if (record.warning) detail.append(el('p', record.warning, 'error'));
   if (pending) {
     const notice = el('div', undefined, 'review-info');
@@ -179,7 +250,8 @@ function show(record) {
     const save = el('button', 'Verify and save'); save.type = 'submit'; form.append(check, save);
     form.onsubmit = async event => {
       event.preventDefault();
-      if (!form.reportValidity()) return;
+      if (busy || !form.reportValidity()) return;
+      setBusy(true);
       save.disabled = true;
       const selectedCategory = category.value, values = Object.fromEntries(new FormData(form));
       try {
@@ -189,7 +261,7 @@ function show(record) {
         });
         await refresh(); message('Document verified and saved. It is now included in exports.');
       } catch (error) { message(error.message, true); }
-      finally { save.disabled = false; }
+      finally { setBusy(false); save.disabled = false; }
     };
   } else form.append(el('p', 'Saved. This document is included in exports.', 'release-note'));
   addTechnicalDetails(detail, record);
@@ -202,16 +274,29 @@ $('documents').onchange = () => {
 
 $('upload').onsubmit = async event => {
   event.preventDefault();
-  const file = $('file').files[0]; if (!file) return;
-  const data = new FormData(); data.append('file', file); data.append('use_ai', $('ai').checked);
-  $('process').disabled = true; $('process').textContent = 'Processing…'; message('Reading your document…');
+  const files = [...$('file').files]; if (busy || !files.length) return;
+  const useAI = $('ai').checked;
+  setBusy(true); $('process').textContent = 'Processing…';
+  $('upload-results').replaceChildren();
+  let succeeded = 0;
   try {
-    const record = await request('/api/documents', {method: 'POST', body: data});
-    selected = record.id; await refresh();
-    message(record.status === 'Auto-approved' ? 'Document processed and saved automatically.' : 'Document processed. Check the result below.');
-    $('file').value = ''; $('result-heading').scrollIntoView({behavior: 'smooth', block: 'start'});
+    for (const [index, file] of files.entries()) {
+      message(`Processing ${index + 1} of ${files.length}: ${file.name}`);
+      const outcome = el('li', `${file.name}: processing…`); $('upload-results').append(outcome);
+      try {
+        if (file.size > 10 * 1024 * 1024) throw new Error('File exceeds 10 MB.');
+        const data = new FormData(); data.append('file', file); data.append('use_ai', useAI);
+        const record = await request('/api/documents', {method: 'POST', body: data});
+        selected = record.id; succeeded++;
+        outcome.textContent = `${file.name}: ${statusLabel(record.status)}`;
+      } catch (error) { outcome.textContent = `${file.name}: ${error.message}`; outcome.className = 'error'; }
+    }
+    await refresh();
+    message(`${succeeded} of ${files.length} files processed. ${files.length - succeeded} failed. Check each result below.`, succeeded < files.length);
+    $('file').value = '';
+    if (succeeded) $('result-heading').scrollIntoView({behavior: 'smooth', block: 'start'});
   } catch (error) { message(error.message, true); }
-  finally { $('process').disabled = false; $('process').textContent = 'Process document'; }
+  finally { setBusy(false); $('process').textContent = 'Process documents'; }
 };
 
 (async () => {
